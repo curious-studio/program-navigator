@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Design Program — Curriculum Map</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Istok+Web:wght@700&family=Inter:wght@400;500;600&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="page-header">
+      <div>
+        <h1>Design Program — Curriculum Map</h1>
+        <p class="page-subtitle">
+          Foundations at top → Culminating at bottom. Drag a card to reorder it or move it between levels; click anywhere
+          on a card to cycle complete / in process / incomplete.
+        </p>
+      </div>
+      <div class="toolbar">
+        <div class="legend" aria-label="Status legend">
+          <span><i class="legend-dot complete"></i>Complete</span>
+          <span><i class="legend-dot in-process"></i>In process</span>
+          <span><i class="legend-dot incomplete"></i>Incomplete</span>
+        </div>
+        <button id="clear-links" type="button">Clear links</button>
+        <button id="reset" type="button">Reset layout</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="canvas-scroll">
+        <div class="canvas" id="map" aria-label="Draggable curriculum map">
+          <svg class="connections" id="connections" aria-hidden="true"></svg>
+        </div>
+      </div>
+      <p class="hint">
+        Drag a card to reorder it. Drag from the dot at a card's top or bottom edge to a card in a different level to
+        draw a persistent connection; click a line to remove it. The first level has no top ports and the final level
+        has no bottom ports. Keyboard: focus a card, then use ← / → to reorder within a level and ↑ / ↓ to move between
+        levels. Courses with prerequisites start incomplete and are linked to their prerequisites automatically. Hover a
+        card to highlight its prerequisites and dependents. Marking a course incomplete also marks linked courses in
+        lower levels incomplete.
+      </p>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>
