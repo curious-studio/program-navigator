@@ -1,13 +1,18 @@
 :root {
-  --pink: #ff0080;
+  --pink: #00aaff;
   --gray: #d6d6d6;
   --muted: #9e9e9e;
   --soft-border: #efefef;
   --ink: #1f1f1f;
+  --magenta: #ff0080;
+  --blue: #00aaff;
   --card-preferred-width: 225px;
   --card-min-width: 200px;
   --card-max-width: 290px;
   --card-height: 131px;
+  --card-shadow: 0 0 15px 15px rgba(255, 255, 255, 0.7);
+  --highlight-gap: 5px;
+  --highlight-width: 3px;
   --column-gap: 40px;
   --row-gap: 88px;
 }
@@ -131,6 +136,7 @@ button:focus-visible {
 }
 
 .lane {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: stretch;
@@ -143,6 +149,35 @@ button:focus-visible {
   font-size: 15px;
   line-height: 20px;
   color: var(--muted);
+}
+
+/* Lane status sits in the canvas margin to the left of the lane. */
+.lane-status {
+  position: absolute;
+  left: -30px;
+  top: 32px;
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pink);
+  transition: background-color 0.25s ease, border-color 0.25s ease;
+}
+
+.lane-status:hover {
+  background: var(--pink);
+}
+
+.lane-status.status-in-process,
+.lane-status.status-in-process:hover {
+  background: #fff;
+  border: 3px solid var(--pink);
+}
+
+.lane-status.status-incomplete,
+.lane-status.status-incomplete:hover {
+  background: var(--gray);
 }
 
 .connections {
@@ -184,6 +219,12 @@ button:focus-visible {
 
 .connection-hit:hover + .connection-line {
   stroke-width: 4;
+}
+
+/* Only links whose two endpoints are in the highlighted chain get the heavier stroke. */
+.connection-line.connection-in-path,
+.connection-hit:hover + .connection-line.connection-in-path {
+  stroke-width: 5;
 }
 
 .cards {
@@ -228,12 +269,47 @@ button:focus-visible {
   outline-offset: 2px;
 }
 
+/* Only cards with no links get the wide white halo that fades passing lines. */
+.course-card.no-connections {
+  box-shadow: var(--card-shadow);
+}
+
+/* A white gap pushes the colored ring away from the card edge. */
 .course-card.is-prereq {
-  box-shadow: 0 0 0 3px rgba(255, 0, 128, 0.3);
+  box-shadow:
+    0 0 0 var(--highlight-gap) #fff,
+    0 0 0 calc(var(--highlight-gap) + var(--highlight-width)) rgba(255, 0, 128, 0.5);
 }
 
 .course-card.is-dependent {
-  box-shadow: 0 0 0 3px rgba(158, 158, 158, 0.35);
+  box-shadow:
+    0 0 0 var(--highlight-gap) #fff,
+    0 0 0 calc(var(--highlight-gap) + var(--highlight-width)) rgba(0, 170, 255, 0.5);
+}
+
+.course-card.no-connections.is-prereq {
+  box-shadow:
+    0 0 0 var(--highlight-gap) #fff,
+    0 0 0 calc(var(--highlight-gap) + var(--highlight-width)) rgba(255, 0, 128, 0.5),
+    var(--card-shadow);
+}
+
+.course-card.no-connections.is-dependent {
+  box-shadow:
+    0 0 0 var(--highlight-gap) #fff,
+    0 0 0 calc(var(--highlight-gap) + var(--highlight-width)) rgba(0, 170, 255, 0.5),
+    var(--card-shadow);
+}
+
+/* The clicked/hovered card gets a solid outline: magenta while incomplete,
+   blue once complete or in process. */
+.course-card.is-focused {
+  outline: 3px solid var(--blue);
+  outline-offset: 2px;
+}
+
+.course-card.is-focused.status-incomplete {
+  outline-color: var(--magenta);
 }
 
 .port {
@@ -288,9 +364,39 @@ button:focus-visible {
   box-shadow: 0 0 0 5px var(--gray);
 }
 
+/* Same-level prerequisite ports sit on the card's left/right edge. */
+.port-left {
+  top: 50%;
+  left: -7px;
+  transform: translate(-50%, -50%);
+}
+
+.port-right {
+  top: 50%;
+  right: -7px;
+  left: auto;
+  transform: translate(50%, -50%);
+}
+
+.port-left:hover {
+  transform: translate(-50%, -50%) scale(1.25);
+}
+
+.port-right:hover {
+  transform: translate(50%, -50%) scale(1.25);
+}
+
+.port-left.drop-target {
+  transform: translate(-50%, -50%) scale(1.35);
+}
+
+.port-right.drop-target {
+  transform: translate(50%, -50%) scale(1.35);
+}
+
 .card-code,
 .card-title,
-.card-prereq {
+.prereq-block {
   position: absolute;
   left: 16px;
   right: 16px;
@@ -317,8 +423,22 @@ button:focus-visible {
   color: var(--muted);
 }
 
+.prereq-block {
+  bottom: 10px;
+}
+
+.prereq-label {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 11px;
+  line-height: 14px;
+  text-transform: uppercase;
+  letter-spacing: 0.25px;
+  color: var(--gray);
+}
+
 .card-prereq {
-  top: 98px;
+  display: block;
   font-size: 13px;
   line-height: 16px;
   color: var(--gray);
@@ -328,8 +448,8 @@ button:focus-visible {
   position: absolute;
   right: 8px;
   top: 8px;
-  width: 24px;
-  height: 24px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 0;
   border-radius: 50%;
@@ -338,13 +458,22 @@ button:focus-visible {
   transition: background-color 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
 }
 
+/* Invisible padding around the circle so it is easy to hit without making
+   the whole card clickable. */
+.status-dot::before {
+  content: "";
+  position: absolute;
+  inset: -13.5px;
+  border-radius: 50%;
+}
+
 .status-dot:hover {
   box-shadow: 0 0 0 3px rgba(255, 0, 128, 0.2);
 }
 
 .status-in-process .status-dot {
   background: #fff;
-  border: 4px solid var(--pink);
+  border: 3px solid var(--pink);
 }
 
 .status-incomplete .status-dot {
@@ -352,6 +481,14 @@ button:focus-visible {
 }
 
 .hint {
+  max-width: 1000px;
+  margin: 16px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+
+.page-footer {
   max-width: 1000px;
   margin: 16px 0 0;
   font-size: 12px;

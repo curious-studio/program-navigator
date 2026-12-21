@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Design Program — Curriculum Map</title>
+    <title>Design Program Navigator</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
@@ -15,10 +15,10 @@
   <body>
     <header class="page-header">
       <div>
-        <h1>Design Program — Curriculum Map</h1>
+        <h1>Design Program Navigator</h1>
         <p class="page-subtitle">
-          Foundations at top → Culminating at bottom. Drag a card to reorder it or move it between levels; click anywhere
-          on a card to cycle complete / in process / incomplete.
+          Use this interactive navigator to plan your course path. Prerequisites will unlock more advanced related
+          courses.
         </p>
       </div>
       <div class="toolbar">
@@ -27,8 +27,8 @@
           <span><i class="legend-dot in-process"></i>In process</span>
           <span><i class="legend-dot incomplete"></i>Incomplete</span>
         </div>
-        <button id="clear-links" type="button">Clear links</button>
-        <button id="reset" type="button">Reset layout</button>
+        <button id="mark-incomplete" type="button">Mark all incomplete</button>
+        <button id="reset" type="button">Reset</button>
       </div>
     </header>
 
@@ -39,14 +39,22 @@
         </div>
       </div>
       <p class="hint">
-        Drag a card to reorder it. Drag from the dot at a card's top or bottom edge to a card in a different level to
-        draw a persistent connection; click a line to remove it. The first level has no top ports and the final level
-        has no bottom ports. Keyboard: focus a card, then use ← / → to reorder within a level and ↑ / ↓ to move between
-        levels. Courses with prerequisites start incomplete and are linked to their prerequisites automatically. Hover a
-        card to highlight its prerequisites and dependents. Marking a course incomplete also marks linked courses in
-        lower levels incomplete.
+        Drag a card to reorder it. Courses with prerequisites have a top connection dot; courses that are prerequisites
+        have a bottom dot. Prerequisites in the same level use dots on the facing sides of the cards instead. Drag from
+        a dot to a card in a different level to draw a persistent connection, and click a line to remove it. Keyboard:
+        focus a card, then use ← / → to reorder within a level and ↑ / ↓ to move between levels. Courses with
+        prerequisites start incomplete and are linked to their prerequisites automatically. Hover a card to highlight
+        its upstream and downstream prerequisites; click it to pin those highlights until you click elsewhere. Marking
+        a course incomplete also marks linked courses in lower levels incomplete. Click a level's status dot to toggle
+        its courses between complete and incomplete. In the choose-one levels, any completed course marks that level
+        complete and any in-process course marks it in process; their dot can only mark them incomplete.
       </p>
     </main>
+
+    <footer class="page-footer">
+      Based on DSU Digital Arts &amp; Design proposed curriculum. Created December 2026 by Tim Murray using OpenCode /
+      VSCode.
+    </footer>
 
     <script src="app.js"></script>
   </body>
