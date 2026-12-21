@@ -47,7 +47,7 @@ const COURSES = [
 ];
 
 const STATUSES = ["incomplete", "in-process", "complete"];
-const STORAGE_KEY = "course-navigator-state-v3";
+const STORAGE_KEY = "course-navigator-state-v4";
 
 const map = document.getElementById("map");
 const connectionsSvg = document.getElementById("connections");
@@ -56,6 +56,7 @@ const markIncompleteButton = document.getElementById("mark-incomplete");
 const SVG_NS = "http://www.w3.org/2000/svg";
 const byCode = Object.fromEntries(COURSES.map((course) => [course.code, course]));
 const PREREQ_CODES = new Set(COURSES.flatMap((course) => course.prereq));
+const ONBOARDING_CODE = "ART 121";
 
 // Link each prerequisite course (above) to the course that requires it (below).
 function defaultConnections() {
@@ -79,9 +80,9 @@ function defaultState() {
   const statuses = {};
   for (const course of COURSES) {
     lanes[course.lane].push(course.code);
-    statuses[course.code] = course.prereq.length ? "incomplete" : "complete";
+    statuses[course.code] = "incomplete";
   }
-  return { lanes, statuses, connections: defaultConnections() };
+  return { lanes, statuses, connections: defaultConnections(), onboardingDismissed: false };
 }
 
 function isStoredStateValid(state) {
@@ -423,6 +424,8 @@ function createCard(code) {
     if (event.target === card && moveWithKeyboard(card, event.key)) event.preventDefault();
   });
 
+  if (code === ONBOARDING_CODE && !state.onboardingDismissed) card.classList.add("onboarding");
+
   return card;
 }
 
@@ -666,11 +669,19 @@ map.addEventListener("dragend", () => {
   scheduleConnectionsUpdate();
 });
 
+function dismissOnboarding() {
+  if (state.onboardingDismissed) return;
+  state.onboardingDismissed = true;
+  document.querySelectorAll(".course-card.onboarding").forEach((card) => card.classList.remove("onboarding"));
+  save();
+}
+
 map.addEventListener("click", (event) => {
   const dot = event.target.closest(".status-dot");
   if (!dot) return;
   const card = dot.closest(".course-card");
   const code = card.dataset.code;
+  if (code === ONBOARDING_CODE) dismissOnboarding();
   const next = STATUSES[(STATUSES.indexOf(state.statuses[code]) + 1) % STATUSES.length];
   state.statuses[code] = next;
   applyCurriculumLogic();

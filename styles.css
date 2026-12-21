@@ -41,7 +41,7 @@ body {
 .page-header h1 {
   margin: 0;
   font-family: "Istok Web", sans-serif;
-  font-size: 32px;
+  font-size: 35.2px;
   line-height: 1.2;
   color: var(--pink);
 }
@@ -49,7 +49,7 @@ body {
 .page-subtitle {
   max-width: 820px;
   margin: 8px 0 0;
-  font-size: 14px;
+  font-size: 15.4px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -65,7 +65,7 @@ body {
   display: flex;
   align-items: center;
   gap: 16px;
-  font-size: 12px;
+  font-size: 13.2px;
   color: var(--muted);
   white-space: nowrap;
 }
@@ -92,7 +92,7 @@ body {
 }
 
 button {
-  font: 500 13px "Inter", sans-serif;
+  font: 500 14.3px "Inter", sans-serif;
   color: var(--pink);
   background: #fff;
   border: 1px solid var(--pink);
@@ -146,7 +146,7 @@ button:focus-visible {
 .lane-label {
   padding-left: 3px;
   font-family: "Istok Web", sans-serif;
-  font-size: 15px;
+  font-size: 16.5px;
   line-height: 20px;
   color: var(--muted);
 }
@@ -155,7 +155,7 @@ button:focus-visible {
 .lane-status {
   position: absolute;
   left: -30px;
-  top: 32px;
+  top: 1px;
   width: 18px;
   height: 18px;
   padding: 0;
@@ -405,7 +405,7 @@ button:focus-visible {
 
 .card-code {
   top: 10px;
-  font-size: 16px;
+  font-size: 17.6px;
   line-height: 20px;
   color: var(--gray);
 }
@@ -413,7 +413,7 @@ button:focus-visible {
 .card-title {
   top: 34px;
   font-family: "Istok Web", sans-serif;
-  font-size: 20px;
+  font-size: 22px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--pink);
@@ -430,7 +430,7 @@ button:focus-visible {
 .prereq-label {
   display: block;
   margin-bottom: 2px;
-  font-size: 11px;
+  font-size: 12.1px;
   line-height: 14px;
   text-transform: uppercase;
   letter-spacing: 0.25px;
@@ -439,7 +439,7 @@ button:focus-visible {
 
 .card-prereq {
   display: block;
-  font-size: 13px;
+  font-size: 14.3px;
   line-height: 16px;
   color: var(--gray);
 }
@@ -480,10 +480,41 @@ button:focus-visible {
   background: var(--gray);
 }
 
+/* Onboarding pulse around the "Design I 2D" status dot. */
+@keyframes onboarding-pulse {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+
+  50% {
+    transform: scale(1.25);
+    opacity: 0.4;
+  }
+}
+
+.course-card.onboarding .status-dot::after {
+  content: "";
+  position: absolute;
+  inset: -8px;
+  border: 3px solid var(--blue);
+  border-radius: 50%;
+  pointer-events: none;
+  animation: onboarding-pulse 2.4s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .course-card.onboarding .status-dot::after {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
 .hint {
   max-width: 1000px;
   margin: 16px 0 0;
-  font-size: 12px;
+  font-size: 13.2px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -491,7 +522,7 @@ button:focus-visible {
 .page-footer {
   max-width: 1000px;
   margin: 16px 0 0;
-  font-size: 12px;
+  font-size: 13.2px;
   line-height: 1.6;
   color: var(--muted);
 }
@@ -502,7 +533,7 @@ button:focus-visible {
   }
 
   .page-header h1 {
-    font-size: 26px;
+    font-size: 28.6px;
   }
 
   .canvas {
