@@ -232,7 +232,7 @@ function applyHighlight(card) {
     highlightedCodes.add(otherCode);
     // Magenta marks the courses in this path that are still incomplete;
     // complete / in-process path courses get a blue ring.
-    other.classList.add(state.statuses[otherCode] === "incomplete" ? "is-prereq" : "is-dependent");
+    other.classList.add(state.statuses[otherCode] === "incomplete" ? "is-path-incomplete" : "is-path-active");
   });
   scheduleConnectionsUpdate();
 }
@@ -249,9 +249,9 @@ function hoverEnd() {
 function clearHighlights() {
   highlightedCodes = new Set();
   document
-    .querySelectorAll(".course-card.is-prereq, .course-card.is-dependent, .course-card.is-focused")
+    .querySelectorAll(".course-card.is-path-incomplete, .course-card.is-path-active, .course-card.is-focused")
     .forEach((card) => {
-      card.classList.remove("is-prereq", "is-dependent", "is-focused");
+      card.classList.remove("is-path-incomplete", "is-path-active", "is-focused");
     });
   scheduleConnectionsUpdate();
 }
@@ -551,7 +551,7 @@ function reflowForDrag(mutate) {
     const dx = before.get(card).left - after.left;
     const dy = before.get(card).top - after.top;
     if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-      card.style.transform = `translate(${dx}px, ${dy}px)`;
+      card.style.transform = `translate(${dx}px, ${dy}px) scale(var(--card-scale))`;
       moved.push(card);
     } else {
       card.style.transition = "";
@@ -765,7 +765,7 @@ function pathBetween(a, aPort, b, bPort) {
   return `M ${a.x} ${a.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.x} ${b.y}`;
 }
 
-// A link stays magenta only while its source course is complete or in process.
+// A link stays muted grey while its source course is incomplete.
 function linkIsMuted(link) {
   return state.statuses[link.from.code] === "incomplete";
 }
