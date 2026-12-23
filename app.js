@@ -672,6 +672,23 @@ function isChoiceLane(laneIndex) {
   return Boolean(CATEGORIES[laneIndex]?.includes("choose one"));
 }
 
+// Choice groups inside a lane act as one slot: the Advanced options group is
+// satisfied as soon as either ARTD 431 or ARTD 480 is complete.
+function laneStatusSlots(codes, laneIndex) {
+  const slots = [];
+  const seenGroups = new Set();
+  for (const code of codes) {
+    const group = optionGroupFor(laneIndex, code);
+    if (!group) {
+      slots.push(state.statuses[code] || "incomplete");
+    } else if (!seenGroups.has(group.id)) {
+      seenGroups.add(group.id);
+      slots.push(optionGroupStatus(group));
+    }
+  }
+  return slots;
+}
+
 function laneStatusFor(codes, laneIndex) {
   if (!codes.length) return "incomplete";
   if (isChoiceLane(laneIndex)) {
@@ -679,8 +696,9 @@ function laneStatusFor(codes, laneIndex) {
     if (codes.some((code) => state.statuses[code] === "in-process")) return "in-process";
     return "incomplete";
   }
-  if (codes.every((code) => state.statuses[code] === "complete")) return "complete";
-  if (codes.every((code) => ["complete", "in-process"].includes(state.statuses[code]))) return "in-process";
+  const slots = laneStatusSlots(codes, laneIndex);
+  if (slots.every((status) => status === "complete")) return "complete";
+  if (slots.every((status) => ["complete", "in-process"].includes(status))) return "in-process";
   return "incomplete";
 }
 
