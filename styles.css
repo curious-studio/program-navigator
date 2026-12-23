@@ -287,6 +287,47 @@ button:focus-visible {
   border-radius: 12px;
 }
 
+/* Advanced courses that share a single option slot sit in a dashed group.
+   The negative block margin cancels the border/padding so the option cards
+   line up with neighboring cards instead of sitting lower. */
+.option-group {
+  --option-group-inset: 10px;
+  --option-group-border: 2px;
+  position: relative;
+  display: flex;
+  flex: 2 1 calc(var(--card-preferred-width) * 2 + var(--column-gap) + 20px);
+  gap: var(--column-gap);
+  min-width: calc(var(--card-min-width) * 2 + var(--column-gap) + 20px);
+  max-width: calc(var(--card-max-width) * 2 + var(--column-gap) + 20px);
+  margin-block: calc(-1 * var(--option-group-inset));
+  padding: 8px;
+  border: var(--option-group-border) dashed var(--color-neutral);
+  border-radius: 12px;
+  background: var(--color-surface);
+}
+
+.option-group .course-card {
+  position: relative;
+  z-index: 1;
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+}
+
+/* Connections to cards inside the group are repeated in this clipped layer
+   so they stay visible over the group's white mask; lines merely passing
+   behind the group remain masked. */
+.option-connections {
+  position: absolute;
+  left: calc(-1 * var(--option-group-border));
+  top: calc(-1 * var(--option-group-border));
+  z-index: 0;
+  width: calc(100% + 2 * var(--option-group-border));
+  height: calc(100% + 2 * var(--option-group-border));
+  overflow: hidden;
+  pointer-events: none;
+}
+
 .course-card {
   position: relative;
   height: var(--card-height);
@@ -390,6 +431,18 @@ button:focus-visible {
   border-color: var(--color-neutral);
 }
 
+/* The option group's own node mirrors the status of its options. A data
+   attribute avoids leaking status styles down to the cards inside. */
+.option-group[data-status="in-process"] > .port {
+  background: var(--color-surface);
+  border-color: var(--color-accent);
+}
+
+.option-group[data-status="incomplete"] > .port {
+  background: var(--color-neutral);
+  border-color: var(--color-neutral);
+}
+
 .port-top {
   top: -7px;
 }
@@ -408,11 +461,13 @@ button:focus-visible {
   transform: translateX(-50%) scale(1.35);
 }
 
-.course-card.status-incomplete .port:hover {
+.course-card.status-incomplete .port:hover,
+.option-group[data-status="incomplete"] > .port:hover {
   box-shadow: 0 0 0 3px var(--color-neutral);
 }
 
-.course-card.status-incomplete .port.drop-target {
+.course-card.status-incomplete .port.drop-target,
+.option-group[data-status="incomplete"] > .port.drop-target {
   box-shadow: 0 0 0 5px var(--color-neutral);
 }
 
@@ -678,6 +733,26 @@ button:focus-visible {
     padding-right: 0;
     margin-left: 0;
     margin-right: 0;
+  }
+
+  /* Option groups span two grid columns and hold their cards side by side. */
+  .option-group {
+    --option-group-inset: 6.5px;
+    --option-group-border: 1.5px;
+    grid-column: span 2;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--mobile-card-gap);
+    min-width: 0;
+    max-width: none;
+    padding: 5px;
+    border-width: var(--option-group-border);
+    border-radius: 10px;
+  }
+
+  .option-group.is-single {
+    grid-column: span 1;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   /* Flow layout lets the scaled text wrap naturally as cards narrow. */

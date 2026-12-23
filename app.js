@@ -9,6 +9,24 @@ const CATEGORIES = [
   "Capstone"
 ];
 
+// Courses inside a choose-one option are drawn together in a dashed group.
+const OPTION_GROUPS = [
+  { id: "advanced-options", lane: 5, label: "Advanced options", codes: ["ARTD 431", "ARTD 480"] }
+];
+const OPTION_GROUP_BY_ID = Object.fromEntries(OPTION_GROUPS.map((group) => [group.id, group]));
+
+function optionGroupById(code) {
+  return OPTION_GROUP_BY_ID[code] || null;
+}
+
+function isOptionGroupCode(code) {
+  return Boolean(OPTION_GROUP_BY_ID[code]);
+}
+
+function optionGroupFor(laneIndex, code) {
+  return OPTION_GROUPS.find((group) => group.lane === laneIndex && group.codes.includes(code));
+}
+
 const COURSES = [
   { code: "DAD 110", title: "Introduction to DAD", prereq: [], lane: 0 },
   { code: "CSC 105", title: "Introduction to Computers", prereq: [], lane: 0 },
@@ -24,8 +42,8 @@ const COURSES = [
   { code: "ARTD 245", title: "History of Graphics", prereq: [], lane: 2 },
   { code: "ARTD 1XX", title: "Digital Design", prereq: ["ART 121"], lane: 2 },
   { code: "ART 161", title: "Graphic Communication", prereq: ["ART 121", "ARTD 1XX"], lane: 2 },
-  { code: "ART 260", title: "Digital Photography", prereq: [], lane: 2 },
   { code: "DAD 280", title: "Film Editing", prereq: [], lane: 2 },
+  { code: "ART 260", title: "Digital Photography", prereq: [], lane: 2 },
 
   { code: "ARTH 211", title: "History of World Art I", prereq: [], lane: 3 },
   { code: "ARTH 212", title: "History of World Art II", prereq: [], lane: 3 },
@@ -33,17 +51,17 @@ const COURSES = [
   { code: "BADM 370", title: "Marketing", prereq: [], lane: 4 },
   { code: "ARTD 215", title: "Typography", prereq: ["ART 161", "ARTD 1XX"], lane: 4 },
   { code: "ARTD 257", title: "Int. Graphic Communication", prereq: ["ART 161"], lane: 4 },
-  { code: "ART 263", title: "Digital Photography II", prereq: ["ART 260"], lane: 4 },
   { code: "ARTD 286", title: "Motion Graphics & Compositing", prereq: ["DAD 280"], lane: 4 },
+  { code: "ART 263", title: "Digital Photography II", prereq: ["ART 260"], lane: 4 },
 
-  { code: "ARTD 315", title: "Brand Identity Design", prereq: ["ARTD 215"], lane: 5 },
-  { code: "ARTD 431", title: "Interactive Design", prereq: ["ART 161"], lane: 5 },
+  { code: "ARTD 315", title: "Brand Identity Design", prereq: ["ARTD 215", "ARTD 257"], lane: 5 },
   { code: "ARTD 3XX", title: "Publication & Layout", prereq: ["ARTD 257"], lane: 5 },
-  { code: "ARTD 480", title: "Digital Photography III", prereq: ["ART 263"], lane: 5 },
+  { code: "ARTD 431", title: "Interactive Design", prereq: ["ARTD 257"], lane: 5 },
+  { code: "ARTD 480", title: "Digital Photography III", prereq: ["ART 263", "ARTD 257"], lane: 5 },
 
   { code: "DAD 494", title: "Internship", prereq: [], lane: 6 },
   { code: "DAD 498", title: "Undergraduate Research", prereq: [], lane: 6 },
-  { code: "ARTD 4XX", title: "Graphic Design Studio", prereq: ["ARTD 286", "ARTD 315", "ARTD 3XX", "ARTD 431"], lane: 6 }
+  { code: "ARTD 4XX", title: "Graphic Design Studio", prereq: ["ARTD 286", "ARTD 315", "ARTD 3XX", "advanced-options"], lane: 6 }
 ];
 
 const STATUSES = ["incomplete", "in-process", "complete"];
@@ -55,14 +73,66 @@ const resetButton = document.getElementById("reset");
 const markIncompleteButton = document.getElementById("mark-incomplete");
 const SVG_NS = "http://www.w3.org/2000/svg";
 const byCode = Object.fromEntries(COURSES.map((course) => [course.code, course]));
-const PREREQ_CODES = new Set(COURSES.flatMap((course) => course.prereq));
+const PREREQ_CODES = new Set(COURSES.flatMap((course) => course.prereq).filter((code) => byCode[code]));
+const GROUP_PREREQ_IDS = new Set(COURSES.flatMap((course) => course.prereq).filter(isOptionGroupCode));
 const ONBOARDING_CODE = "ART 121";
+
+// Lane-wide requirements that are not listed in a card's Prerequisites section
+// and do not create removable connection lines. Every course in the Capstone
+// lane requires every course in the Intermediate lane to be at least in process.
+const LANE_WIDE_PREREQS = new Map([
+  [CATEGORIES.indexOf("Capstone"), CATEGORIES.indexOf("Intermediate")]
+]);
+
+function laneWidePrereqCodesFor(course) {
+  const prereqLane = LANE_WIDE_PREREQS.get(course.lane);
+  if (prereqLane === undefined) return [];
+  return COURSES.filter((candidate) => candidate.lane === prereqLane).map((candidate) => candidate.code);
+}
+
+function laneWideDependents(code) {
+  const source = byCode[code];
+  if (!source) return [];
+  return COURSES.filter((course) => {
+    const prereqLane = LANE_WIDE_PREREQS.get(course.lane);
+    return prereqLane !== undefined && prereqLane === source.lane;
+  }).map((course) => course.code);
+}
+
+function behavioralPrereqCodesFor(course) {
+  return [...course.prereq, ...laneWidePrereqCodesFor(course)];
+}
+
+// Courses with the lane-wide requirement show it in place of an explicit list.
+function prereqDisplayText(course) {
+  const explicit = course.prereq.map(prereqLabel).join(", ");
+  if (explicit) return explicit;
+  return laneWidePrereqCodesFor(course).length ? "All Intermediate courses" : "";
+}
+
+function prereqLabel(code) {
+  const group = optionGroupById(code);
+  return group ? group.codes.join(" or ") : code;
+}
+
+function groupPrereqLink(group, courseCode) {
+  return {
+    from: { code: group.id, port: "bottom" },
+    to: { code: courseCode, port: "top" },
+    prereq: true
+  };
+}
 
 // Link each prerequisite course (above) to the course that requires it (below).
 function defaultConnections() {
   const links = [];
   for (const course of COURSES) {
     for (const code of course.prereq) {
+      const group = optionGroupById(code);
+      if (group) {
+        links.push(groupPrereqLink(group, course.code));
+        continue;
+      }
       const prereq = byCode[code];
       if (!prereq) continue;
       links.push({
@@ -82,7 +152,17 @@ function defaultState() {
     lanes[course.lane].push(course.code);
     statuses[course.code] = "incomplete";
   }
-  return { lanes, statuses, connections: defaultConnections(), onboardingDismissed: false };
+  return {
+    lanes,
+    statuses,
+    connections: defaultConnections(),
+    onboardingDismissed: false,
+    optionGroupMigrated: true
+  };
+}
+
+function isValidNodeCode(code) {
+  return Boolean(byCode[code] || optionGroupById(code));
 }
 
 function isStoredStateValid(state) {
@@ -98,8 +178,8 @@ function isStoredStateValid(state) {
           link &&
           link.from &&
           link.to &&
-          byCode[link.from.code] &&
-          byCode[link.to.code] &&
+          isValidNodeCode(link.from.code) &&
+          isValidNodeCode(link.to.code) &&
           ["top", "bottom", "left", "right"].includes(link.from.port) &&
           ["top", "bottom", "left", "right"].includes(link.to.port)
       ));
@@ -112,13 +192,28 @@ function isStoredStateValid(state) {
   );
 }
 
+// Older saves linked ARTD 431 directly to ARTD 4XX. Move that link to the
+// Advanced option group so either ARTD 431 or ARTD 480 satisfies it.
+function migrateState(parsed) {
+  if (parsed.optionGroupMigrated) return parsed;
+  parsed.connections = (parsed.connections || []).filter(
+    (link) => !(link.from.code === "ARTD 431" && link.to.code === "ARTD 4XX" && link.prereq)
+  );
+  const group = optionGroupById("advanced-options");
+  if (group && !parsed.connections.some((link) => link.from.code === group.id && link.to.code === "ARTD 4XX")) {
+    parsed.connections.push(groupPrereqLink(group, "ARTD 4XX"));
+  }
+  parsed.optionGroupMigrated = true;
+  return parsed;
+}
+
 function loadState() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
     if (!isStoredStateValid(parsed)) return defaultState();
     if (!parsed.connections) parsed.connections = [];
-    return parsed;
+    return migrateState(parsed);
   } catch (error) {
     return defaultState();
   }
@@ -145,7 +240,30 @@ function syncStateFromDOM() {
 }
 
 function laneOf(code) {
+  const group = optionGroupById(code);
+  if (group) return group.lane;
   return state.lanes.findIndex((lane) => lane.includes(code));
+}
+
+function optionGroupStatus(group) {
+  const statuses = group.codes.map((code) => state.statuses[code] || "incomplete");
+  if (statuses.includes("complete")) return "complete";
+  if (statuses.includes("in-process")) return "in-process";
+  return "incomplete";
+}
+
+// A group node only counts as complete/in-process once one of its options is.
+function nodeStatus(code) {
+  const group = optionGroupById(code);
+  return group ? optionGroupStatus(group) : state.statuses[code];
+}
+
+function syncOptionGroups() {
+  document.querySelectorAll(".option-group").forEach((groupElement) => {
+    const group = optionGroupById(groupElement.dataset.optionGroup);
+    if (!group) return;
+    groupElement.dataset.status = optionGroupStatus(group);
+  });
 }
 
 // A linked course in a lower level is downstream, regardless of link direction.
@@ -162,11 +280,30 @@ function connectedLowerCourses(code) {
 }
 
 function propagateIncomplete() {
-  const queue = COURSES.filter((course) => state.statuses[course.code] === "incomplete").map((course) => course.code);
+  const queue = [
+    ...COURSES.filter((course) => state.statuses[course.code] === "incomplete").map((course) => course.code),
+    ...OPTION_GROUPS.filter((group) => optionGroupStatus(group) === "incomplete").map((group) => group.id)
+  ];
   const visited = new Set(queue);
   while (queue.length) {
     const code = queue.shift();
-    for (const next of connectedLowerCourses(code)) {
+    const targets = new Set([...connectedLowerCourses(code), ...laneWideDependents(code)]);
+    for (const next of targets) {
+      if (isOptionGroupCode(next)) {
+        const group = optionGroupById(next);
+        for (const member of group.codes) {
+          state.statuses[member] = "incomplete";
+          if (!visited.has(member)) {
+            visited.add(member);
+            queue.push(member);
+          }
+        }
+        if (!visited.has(next)) {
+          visited.add(next);
+          queue.push(next);
+        }
+        continue;
+      }
       state.statuses[next] = "incomplete";
       if (!visited.has(next)) {
         visited.add(next);
@@ -187,6 +324,7 @@ function syncCardStatus(card) {
 function applyCurriculumLogic() {
   propagateIncomplete();
   document.querySelectorAll(".course-card").forEach(syncCardStatus);
+  syncOptionGroups();
   updateLaneStatuses();
   if (stickyCard) applyHighlight(stickyCard);
   scheduleConnectionsUpdate();
@@ -194,9 +332,22 @@ function applyCurriculumLogic() {
 
 // Walk the prerequisite graph upward to include indirect prerequisites too.
 function upstreamCodes(code, found = new Set()) {
+  const group = optionGroupById(code);
+  if (group) {
+    // Only the option(s) already complete or in process represent a path once
+    // one has progress; when none have started, show the whole group.
+    const active = group.codes.filter((member) => state.statuses[member] !== "incomplete");
+    const members = active.length ? active : group.codes;
+    for (const member of members) {
+      if (found.has(member)) continue;
+      found.add(member);
+      upstreamCodes(member, found);
+    }
+    return found;
+  }
   const course = byCode[code];
   if (!course) return found;
-  for (const prereq of course.prereq) {
+  for (const prereq of behavioralPrereqCodesFor(course)) {
     if (found.has(prereq)) continue;
     found.add(prereq);
     upstreamCodes(prereq, found);
@@ -206,7 +357,13 @@ function upstreamCodes(code, found = new Set()) {
 
 function downstreamCodes(code, found = new Set()) {
   for (const course of COURSES) {
-    if (!course.prereq.includes(code) || found.has(course.code)) continue;
+    if (found.has(course.code)) continue;
+    const requiresCode = behavioralPrereqCodesFor(course).some((prereq) => {
+      if (prereq === code) return true;
+      const group = optionGroupById(prereq);
+      return Boolean(group && group.codes.includes(code));
+    });
+    if (!requiresCode) continue;
     found.add(course.code);
     downstreamCodes(course.code, found);
   }
@@ -220,20 +377,31 @@ function applyHighlight(card) {
   clearHighlights();
   if (!card) return;
   const code = card.dataset.code;
-  highlightedCodes = new Set([code]);
   card.classList.add("is-focused");
   const upstream = upstreamCodes(code);
   const downstream = downstreamCodes(code);
+  const pathCodes = new Set([code, ...upstream, ...downstream]);
+  const highlighted = new Set();
 
   document.querySelectorAll(".course-card").forEach((other) => {
-    if (other === card) return;
     const otherCode = other.dataset.code;
-    if (!upstream.has(otherCode) && !downstream.has(otherCode)) return;
-    highlightedCodes.add(otherCode);
+    if (!pathCodes.has(otherCode)) return;
+    highlighted.add(otherCode);
+    if (other === card) return;
     // Magenta marks the courses in this path that are still incomplete;
     // complete / in-process path courses get a blue ring.
     other.classList.add(state.statuses[otherCode] === "incomplete" ? "is-path-incomplete" : "is-path-active");
   });
+
+  // A group joins the chain when either it or one of its options is in it,
+  // so links from the group count as part of the highlighted path.
+  OPTION_GROUPS.forEach((group) => {
+    if (highlighted.has(group.id) || group.codes.some((member) => highlighted.has(member))) {
+      highlighted.add(group.id);
+    }
+  });
+
+  highlightedCodes = highlighted;
   scheduleConnectionsUpdate();
 }
 
@@ -257,7 +425,7 @@ function clearHighlights() {
 }
 
 function moveWithKeyboard(card, key) {
-  const container = card.parentElement;
+  const container = card.closest(".cards");
   const lane = Number(container.dataset.lane);
   const siblings = Array.from(container.querySelectorAll(".course-card"));
   const index = siblings.indexOf(card);
@@ -269,10 +437,12 @@ function moveWithKeyboard(card, key) {
     container.insertBefore(siblings[index + 1], card);
   } else if (key === "ArrowUp" && lane > 0) {
     const target = map.querySelector(`.cards[data-lane="${lane - 1}"]`);
-    target.insertBefore(card, target.children[index] || null);
+    const targetCards = Array.from(target.querySelectorAll(".course-card"));
+    target.insertBefore(card, targetCards[index] || null);
   } else if (key === "ArrowDown" && lane < CATEGORIES.length - 1) {
     const target = map.querySelector(`.cards[data-lane="${lane + 1}"]`);
-    target.insertBefore(card, target.children[index] || null);
+    const targetCards = Array.from(target.querySelectorAll(".course-card"));
+    target.insertBefore(card, targetCards[index] || null);
   } else {
     handled = false;
   }
@@ -349,9 +519,9 @@ function syncPorts() {
 
   // Once cards are in different levels, the same link returns to vertical ports.
   for (const link of state.connections) {
-    const fromCard = findCard(link.from.code);
-    const toCard = findCard(link.to.code);
-    if (!fromCard || !toCard || fromCard.parentElement === toCard.parentElement) continue;
+    const fromNode = findNode(link.from.code);
+    const toNode = findNode(link.to.code);
+    if (!fromNode || !toNode || fromNode.closest(".cards") === toNode.closest(".cards")) continue;
     if (link.from.port === "left" || link.from.port === "right") {
       link.from.port = "bottom";
       portsChanged = true;
@@ -384,20 +554,30 @@ function syncPorts() {
       });
     });
   });
+
+  // Option groups that act as a prerequisite get their own bottom node.
+  document.querySelectorAll(".option-group").forEach((groupElement) => {
+    const groupId = groupElement.dataset.optionGroup;
+    const wantsBottom = GROUP_PREREQ_IDS.has(groupId);
+    const existing = Array.from(groupElement.children).find((child) => child.classList.contains("port-bottom"));
+    if (wantsBottom && !existing) groupElement.appendChild(makePort("bottom"));
+    if (!wantsBottom && existing) existing.remove();
+  });
 }
 
 function createCard(code) {
   const course = byCode[code];
   const status = state.statuses[code];
+  const prereqText = prereqDisplayText(course);
   const card = document.createElement("article");
   card.className = `course-card status-${status}`;
   card.draggable = true;
   card.tabIndex = 0;
   card.dataset.code = code;
-  card.dataset.prereqs = course.prereq.join(",");
+  card.dataset.prereqs = prereqText;
   card.setAttribute(
     "aria-label",
-    `${course.code}, ${course.title}. Prerequisites: ${course.prereq.join(", ") || "none"}. Status: ${status}.`
+    `${course.code}, ${course.title}. Prerequisites: ${prereqText || "none"}. Status: ${status}.`
   );
 
   const elements = document.createElement("div");
@@ -412,8 +592,7 @@ function createCard(code) {
   `;
   elements.querySelector(".card-code").textContent = course.code;
   elements.querySelector(".card-title").textContent = course.title;
-  elements.querySelector(".card-prereq").textContent =
-    course.prereq.length ? course.prereq.join(", ") : "None";
+  elements.querySelector(".card-prereq").textContent = prereqText || "None";
   card.append(...elements.children);
 
   card.addEventListener("mouseenter", () => hoverHighlight(card));
@@ -452,13 +631,36 @@ function render() {
     const cards = document.createElement("div");
     cards.className = "cards";
     cards.dataset.lane = String(laneIndex);
-    state.lanes[laneIndex].forEach((code) => cards.appendChild(createCard(code)));
+    const optionGroups = new Map();
+    state.lanes[laneIndex].forEach((code) => {
+      const group = optionGroupFor(laneIndex, code);
+      if (!group) {
+        cards.appendChild(createCard(code));
+        return;
+      }
+      let groupElement = optionGroups.get(group.id);
+      if (!groupElement) {
+        groupElement = document.createElement("div");
+        groupElement.className = "option-group";
+        groupElement.dataset.optionGroup = group.id;
+        groupElement.setAttribute("role", "group");
+        groupElement.setAttribute("aria-label", group.label);
+        cards.appendChild(groupElement);
+        optionGroups.set(group.id, groupElement);
+      }
+      groupElement.appendChild(createCard(code));
+    });
+    optionGroups.forEach((groupElement) => {
+      const count = groupElement.querySelectorAll(".course-card").length;
+      groupElement.classList.toggle("is-single", count === 1);
+    });
 
     lane.append(laneStatus, label, cards);
     lanes.appendChild(lane);
   });
 
   map.append(connectionsSvg, lanes);
+  syncOptionGroups();
   syncPorts();
   updateLaneStatuses();
   renderConnections();
@@ -712,9 +914,37 @@ resetButton.addEventListener("click", () => {
 let linkDraft = null;
 let connectionFrame = null;
 
+function findCard(code) {
+  return Array.from(map.querySelectorAll(".course-card")).find((card) => card.dataset.code === code) || null;
+}
+
+function findNode(code) {
+  if (isOptionGroupCode(code)) {
+    return (
+      Array.from(map.querySelectorAll(".option-group")).find(
+        (groupElement) => groupElement.dataset.optionGroup === code
+      ) || null
+    );
+  }
+  return findCard(code);
+}
+
+function nodeCode(node) {
+  if (!node) return null;
+  return node.classList.contains("option-group") ? node.dataset.optionGroup : node.dataset.code;
+}
+
+function nodeForElement(element) {
+  return element ? element.closest(".course-card, .option-group") : null;
+}
+
 function findPort(code, port) {
-  const card = Array.from(map.querySelectorAll(".course-card")).find((node) => node.dataset.code === code);
-  return card ? card.querySelector(`.port-${port}`) : null;
+  const node = findNode(code);
+  if (!node) return null;
+  if (node.classList.contains("option-group")) {
+    return Array.from(node.children).find((child) => child.classList.contains(`port-${port}`)) || null;
+  }
+  return node.querySelector(`.port-${port}`);
 }
 
 function localPoint(element) {
@@ -726,14 +956,14 @@ function localPoint(element) {
   };
 }
 
-// Link endpoints fall back to the card edge when that card has no port.
+// Link endpoints fall back to the node edge when it has no port.
 function connectionPoint(code, port) {
   const portElement = findPort(code, port);
   if (portElement) return localPoint(portElement);
-  const card = findCard(code);
-  if (!card) return null;
+  const node = findNode(code);
+  if (!node) return null;
   const canvasBox = map.getBoundingClientRect();
-  const box = card.getBoundingClientRect();
+  const box = node.getBoundingClientRect();
   const x = port === "left" ? box.left : port === "right" ? box.right : box.left + box.width / 2;
   const y = port === "top" ? box.top : port === "bottom" ? box.bottom : box.top + box.height / 2;
   return {
@@ -765,9 +995,9 @@ function pathBetween(a, aPort, b, bPort) {
   return `M ${a.x} ${a.y} C ${c1.x} ${c1.y}, ${c2.x} ${c2.y}, ${b.x} ${b.y}`;
 }
 
-// A link stays muted grey while its source course is incomplete.
+// A link stays muted grey while its source course or option group is incomplete.
 function linkIsMuted(link) {
-  return state.statuses[link.from.code] === "incomplete";
+  return nodeStatus(link.from.code) === "incomplete";
 }
 
 function isSameLink(a, b) {
@@ -794,10 +1024,38 @@ function syncConnectionClasses() {
   });
 }
 
+function setupOptionConnectionLayers() {
+  const layers = new Map();
+  const mapBox = map.getBoundingClientRect();
+  document.querySelectorAll(".option-group").forEach((groupElement) => {
+    let svg = Array.from(groupElement.children).find((child) =>
+      child.classList.contains("option-connections")
+    );
+    if (!svg) {
+      svg = document.createElementNS(SVG_NS, "svg");
+      svg.setAttribute("class", "option-connections");
+      svg.setAttribute("aria-hidden", "true");
+      svg.addEventListener("click", handleConnectionClick);
+      groupElement.prepend(svg);
+    }
+    svg.replaceChildren();
+    const svgBox = svg.getBoundingClientRect();
+    const layer = document.createElementNS(SVG_NS, "g");
+    layer.setAttribute(
+      "transform",
+      `translate(${mapBox.left + map.clientLeft - svgBox.left} ${mapBox.top + map.clientTop - svgBox.top})`
+    );
+    svg.appendChild(layer);
+    layers.set(groupElement, layer);
+  });
+  return layers;
+}
+
 function renderConnections() {
   syncConnectionClasses();
   connectionsSvg.replaceChildren();
   connectionsSvg.setAttribute("viewBox", `0 0 ${map.clientWidth} ${map.clientHeight}`);
+  const optionLayers = setupOptionConnectionLayers();
 
   if (linkDraft) {
     const startPort = findPort(linkDraft.from.code, linkDraft.from.port);
@@ -815,7 +1073,10 @@ function renderConnections() {
   }
 
   state.connections.forEach((link, index) => {
-    const sameLane = findCard(link.from.code)?.parentElement === findCard(link.to.code)?.parentElement;
+    const fromNode = findNode(link.from.code);
+    const toNode = findNode(link.to.code);
+    if (!fromNode || !toNode) return;
+    const sameLane = fromNode.closest(".cards") === toNode.closest(".cards");
     if (sameLane && !link.prereq) return;
     const from = connectionPoint(link.from.code, link.from.port);
     const to = connectionPoint(link.to.code, link.to.port);
@@ -838,10 +1099,20 @@ function renderConnections() {
         .join(" ")
     );
     const title = document.createElementNS(SVG_NS, "title");
-    title.textContent = `${link.from.code} → ${link.to.code} — click to remove`;
+    title.textContent = `${prereqLabel(link.from.code)} → ${prereqLabel(link.to.code)} — click to remove`;
     line.appendChild(title);
 
     connectionsSvg.append(hit, line);
+
+    // Links touching a card inside an option group also draw in the group's
+    // clipped layer so they show over its white mask.
+    const overlayGroup = [fromNode, toNode]
+      .filter((node) => node.classList.contains("course-card"))
+      .map((node) => node.closest(".option-group"))
+      .find((group) => group && optionLayers.has(group));
+    if (overlayGroup) {
+      optionLayers.get(overlayGroup).append(hit.cloneNode(false), line.cloneNode(true));
+    }
   });
 }
 
@@ -857,13 +1128,14 @@ function clearPortTargets() {
   document.querySelectorAll(".port.drop-target").forEach((port) => port.classList.remove("drop-target"));
 }
 
-function findCard(code) {
-  return Array.from(map.querySelectorAll(".course-card")).find((card) => card.dataset.code === code);
-}
-
 // Connections are only allowed between different level lanes.
-function cardsInDifferentLanes(sourceCard, targetCard) {
-  return Boolean(sourceCard && targetCard && sourceCard !== targetCard && sourceCard.parentElement !== targetCard.parentElement);
+function cardsInDifferentLanes(sourceNode, targetNode) {
+  return Boolean(
+    sourceNode &&
+      targetNode &&
+      sourceNode !== targetNode &&
+      sourceNode.closest(".cards") !== targetNode.closest(".cards")
+  );
 }
 
 map.addEventListener("pointerdown", (event) => {
@@ -871,8 +1143,9 @@ map.addEventListener("pointerdown", (event) => {
   if (!port) return;
   event.preventDefault();
   event.stopPropagation();
-  const card = port.closest(".course-card");
-  linkDraft = { from: { code: card.dataset.code, port: port.dataset.port }, point: localPoint(port) };
+  const node = nodeForElement(port);
+  if (!node) return;
+  linkDraft = { from: { code: nodeCode(node), port: port.dataset.port }, point: localPoint(port) };
   port.setPointerCapture(event.pointerId);
   map.classList.add("is-connecting");
   renderConnections();
@@ -885,28 +1158,28 @@ map.addEventListener("pointermove", (event) => {
   const targetPort = under && under.closest(".port");
   clearPortTargets();
   if (targetPort) {
-    const targetCard = targetPort.closest(".course-card");
-    if (cardsInDifferentLanes(findCard(linkDraft.from.code), targetCard)) targetPort.classList.add("drop-target");
+    const targetNode = nodeForElement(targetPort);
+    if (cardsInDifferentLanes(findNode(linkDraft.from.code), targetNode)) targetPort.classList.add("drop-target");
   }
   scheduleConnectionsUpdate();
 });
 
 function finishLink(event) {
   if (!linkDraft) return;
-  const sourceCard = findCard(linkDraft.from.code);
+  const sourceNode = findNode(linkDraft.from.code);
   const under = document.elementFromPoint(event.clientX, event.clientY);
   const targetPort = under && under.closest(".port");
-  const targetCard = targetPort ? targetPort.closest(".course-card") : under && under.closest(".course-card");
+  const targetNode = nodeForElement(targetPort || under);
 
-  if (cardsInDifferentLanes(sourceCard, targetCard)) {
+  if (cardsInDifferentLanes(sourceNode, targetNode)) {
     let targetPortName = targetPort && targetPort.dataset.port;
     if (!targetPortName) {
-      const box = targetCard.getBoundingClientRect();
+      const box = targetNode.getBoundingClientRect();
       targetPortName = event.clientY < box.top + box.height / 2 ? "top" : "bottom";
     }
     const link = {
       from: linkDraft.from,
-      to: { code: targetCard.dataset.code, port: targetPortName }
+      to: { code: nodeCode(targetNode), port: targetPortName }
     };
     if (!state.connections.some((existing) => isSameLink(existing, link))) {
       state.connections.push(link);
@@ -929,14 +1202,16 @@ map.addEventListener("pointercancel", () => {
   renderConnections();
 });
 
-connectionsSvg.addEventListener("click", (event) => {
+function handleConnectionClick(event) {
   const hit = event.target.closest(".connection-hit");
   if (!hit) return;
   state.connections.splice(Number(hit.dataset.index), 1);
   save();
   syncPorts();
   renderConnections();
-});
+}
+
+connectionsSvg.addEventListener("click", handleConnectionClick);
 
 markIncompleteButton.addEventListener("click", () => {
   for (const course of COURSES) state.statuses[course.code] = "incomplete";
