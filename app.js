@@ -11,6 +11,8 @@ const CATEGORIES = [
 
 // Courses inside a choose-one option are drawn together in a dashed group.
 const OPTION_GROUPS = [
+  { id: "programming-options", lane: 1, label: "Programming options", codes: ["CSC 123", "CSC 150", "CIS 130"] },
+  { id: "art-history-options", lane: 3, label: "Art History options", codes: ["ARTH 211", "ARTH 212"] },
   { id: "advanced-options", lane: 5, label: "Advanced options", codes: ["ARTD 431", "ARTD 480"] }
 ];
 const OPTION_GROUP_BY_ID = Object.fromEntries(OPTION_GROUPS.map((group) => [group.id, group]));
@@ -424,30 +426,77 @@ function clearHighlights() {
   scheduleConnectionsUpdate();
 }
 
+function refreshOptionGroupCounts() {
+  document.querySelectorAll(".option-group").forEach((groupElement) => {
+    const count = groupElement.querySelectorAll(".course-card").length;
+    if (!count) {
+      groupElement.remove();
+      return;
+    }
+    groupElement.dataset.optionCount = String(count);
+    groupElement.classList.toggle("is-single", count === 1);
+  });
+}
+
+// Resolve a flattened card index to a top-level insertion point in a lane,
+// treating an option group as one block whenever the target falls inside it.
+function flatInsertionTarget(container, index) {
+  const cards = Array.from(container.querySelectorAll(".course-card"));
+  const reference = cards[index];
+  if (!reference) return { parent: container, before: null };
+  const group = reference.closest(".option-group");
+  if (!group || group.parentElement !== container) return { parent: container, before: reference };
+  const groupCards = Array.from(group.querySelectorAll(".course-card"));
+  const first = cards.indexOf(groupCards[0]);
+  const last = cards.indexOf(groupCards[groupCards.length - 1]);
+  const afterGroup = index > (first + last) / 2;
+  return { parent: container, before: afterGroup ? group.nextElementSibling : group };
+}
+
 function moveWithKeyboard(card, key) {
   const container = card.closest(".cards");
   const lane = Number(container.dataset.lane);
   const siblings = Array.from(container.querySelectorAll(".course-card"));
   const index = siblings.indexOf(card);
+  const group = card.closest(".option-group");
   let handled = true;
 
   if (key === "ArrowLeft" && index > 0) {
-    container.insertBefore(card, siblings[index - 1]);
+    const target = siblings[index - 1];
+    const targetGroup = target.closest(".option-group");
+    if (group) {
+      if (targetGroup === group) group.insertBefore(card, target);
+      else handled = false;
+    } else if (targetGroup) {
+      container.insertBefore(card, targetGroup);
+    } else {
+      container.insertBefore(card, target);
+    }
   } else if (key === "ArrowRight" && index < siblings.length - 1) {
-    container.insertBefore(siblings[index + 1], card);
+    const target = siblings[index + 1];
+    const targetGroup = target.closest(".option-group");
+    if (group) {
+      if (targetGroup === group) group.insertBefore(target, card);
+      else handled = false;
+    } else if (targetGroup) {
+      container.insertBefore(card, targetGroup.nextElementSibling);
+    } else {
+      container.insertBefore(target, card);
+    }
   } else if (key === "ArrowUp" && lane > 0) {
     const target = map.querySelector(`.cards[data-lane="${lane - 1}"]`);
-    const targetCards = Array.from(target.querySelectorAll(".course-card"));
-    target.insertBefore(card, targetCards[index] || null);
+    const insertion = flatInsertionTarget(target, index);
+    insertion.parent.insertBefore(card, insertion.before);
   } else if (key === "ArrowDown" && lane < CATEGORIES.length - 1) {
     const target = map.querySelector(`.cards[data-lane="${lane + 1}"]`);
-    const targetCards = Array.from(target.querySelectorAll(".course-card"));
-    target.insertBefore(card, targetCards[index] || null);
+    const insertion = flatInsertionTarget(target, index);
+    insertion.parent.insertBefore(card, insertion.before);
   } else {
     handled = false;
   }
 
   if (handled) {
+    refreshOptionGroupCounts();
     syncStateFromDOM();
     syncPorts();
     applyCurriculumLogic();
@@ -650,16 +699,12 @@ function render() {
       }
       groupElement.appendChild(createCard(code));
     });
-    optionGroups.forEach((groupElement) => {
-      const count = groupElement.querySelectorAll(".course-card").length;
-      groupElement.classList.toggle("is-single", count === 1);
-    });
-
     lane.append(laneStatus, label, cards);
     lanes.appendChild(lane);
   });
 
   map.append(connectionsSvg, lanes);
+  refreshOptionGroupCounts();
   syncOptionGroups();
   syncPorts();
   updateLaneStatuses();
@@ -813,11 +858,31 @@ function draggedBox(event) {
   return { left, top, right: left + width, bottom: top + height, width, height };
 }
 
-// Returns the element to insert before, null to append, or undefined to leave
-// the card where it is. A slide only happens once overlap reaches 30%.
+// Member cards reorder inside their own group; other cards move around the
+// group as one top-level block so unrelated cards are never dropped inside it.
+function dragInsertionPoint(container, card, before, movingCard) {
+  const group = card.closest(".option-group");
+  const movingGroup = movingCard.closest(".option-group");
+  if (group && group === movingGroup) {
+    if (before) return { parent: group, before: card };
+    let next = card.nextElementSibling;
+    while (next && next.classList.contains("dragging")) next = next.nextElementSibling;
+    return { parent: group, before: next };
+  }
+  if (group) {
+    return { parent: container, before: before ? group : group.nextElementSibling };
+  }
+  if (before) return { parent: container, before: card };
+  let next = card.nextElementSibling;
+  while (next && next.classList.contains("dragging")) next = next.nextElementSibling;
+  return { parent: container, before: next };
+}
+
+// Returns the insertion point, or undefined to leave the card where it is.
+// A slide only happens once overlap reaches 30%.
 function getDragInsertion(container, event) {
   const cards = Array.from(container.querySelectorAll(".course-card:not(.dragging)"));
-  if (!cards.length) return null;
+  if (!cards.length) return { parent: container, before: null };
 
   const box = draggedBox(event);
   let best = null;
@@ -835,11 +900,7 @@ function getDragInsertion(container, event) {
   const before = horizontal
     ? box.left + box.width / 2 < target.left + target.width / 2
     : box.top + box.height / 2 < target.top + target.height / 2;
-  if (before) return card;
-
-  let next = card.nextElementSibling;
-  while (next && next.classList.contains("dragging")) next = next.nextElementSibling;
-  return next;
+  return dragInsertionPoint(container, card, before, draggedCard);
 }
 
 map.addEventListener("dragstart", (event) => {
@@ -863,12 +924,12 @@ map.addEventListener("dragover", (event) => {
   event.preventDefault();
   event.dataTransfer.dropEffect = "move";
 
-  const after = getDragInsertion(container, event);
-  if (after === undefined) return;
+  const insertion = getDragInsertion(container, event);
+  if (insertion === undefined) return;
 
   reflowForDrag(() => {
-    if (after) container.insertBefore(draggedCard, after);
-    else container.appendChild(draggedCard);
+    insertion.parent.insertBefore(draggedCard, insertion.before);
+    refreshOptionGroupCounts();
   });
   syncPorts();
   scheduleConnectionsUpdate();
@@ -882,6 +943,7 @@ map.addEventListener("dragend", () => {
   if (draggedCard) draggedCard.classList.remove("dragging");
   draggedCard = null;
   clearReflow();
+  refreshOptionGroupCounts();
   syncStateFromDOM();
   syncPorts();
   applyCurriculumLogic();

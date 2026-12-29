@@ -287,23 +287,44 @@ button:focus-visible {
   border-radius: 12px;
 }
 
-/* Advanced courses that share a single option slot sit in a dashed group.
-   The negative block margin cancels the border/padding so the option cards
+/* Courses that share a single option slot sit in a dashed group. The count
+   variable lets 2- and 3-course groups span the same number of card columns.
+   The negative block margin cancels the border/padding so the cards inside
    line up with neighboring cards instead of sitting lower. */
 .option-group {
   --option-group-inset: 10px;
   --option-group-border: 2px;
+  --option-group-count: 2;
+  --option-group-gap-count: 1;
   position: relative;
   display: flex;
-  flex: 2 1 calc(var(--card-preferred-width) * 2 + var(--column-gap) + 20px);
+  flex: var(--option-group-count) 1
+    calc(
+      var(--card-preferred-width) * var(--option-group-count) +
+        var(--column-gap) * var(--option-group-gap-count) + 20px
+    );
   gap: var(--column-gap);
-  min-width: calc(var(--card-min-width) * 2 + var(--column-gap) + 20px);
-  max-width: calc(var(--card-max-width) * 2 + var(--column-gap) + 20px);
+  min-width: calc(
+    var(--card-min-width) * var(--option-group-count) + var(--column-gap) * var(--option-group-gap-count) + 20px
+  );
+  max-width: calc(
+    var(--card-max-width) * var(--option-group-count) + var(--column-gap) * var(--option-group-gap-count) + 20px
+  );
   margin-block: calc(-1 * var(--option-group-inset));
   padding: 8px;
   border: var(--option-group-border) dashed var(--color-neutral);
   border-radius: 12px;
   background: var(--color-surface);
+}
+
+.option-group[data-option-count="1"] {
+  --option-group-count: 1;
+  --option-group-gap-count: 0;
+}
+
+.option-group[data-option-count="3"] {
+  --option-group-count: 3;
+  --option-group-gap-count: 2;
 }
 
 .option-group .course-card {
@@ -735,13 +756,13 @@ button:focus-visible {
     margin-right: 0;
   }
 
-  /* Option groups span two grid columns and hold their cards side by side. */
+  /* Option groups span one grid column per course and hold their cards side by side. */
   .option-group {
     --option-group-inset: 6.5px;
     --option-group-border: 1.5px;
-    grid-column: span 2;
+    grid-column: span var(--option-group-count);
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(var(--option-group-count), minmax(0, 1fr));
     gap: var(--mobile-card-gap);
     min-width: 0;
     max-width: none;
